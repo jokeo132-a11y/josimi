@@ -89,6 +89,35 @@ function canAppendResponseBytes(currentBytes, incomingBytes, maxBytes) {
     && Number.isSafeInteger(maxBytes) && maxBytes > 0
     && currentBytes <= maxBytes && incomingBytes <= maxBytes - currentBytes;
 }
+function normalizeNodeSyncMetrics(heightValue, targetHeightValue, previousTargetHeight = 0, synchronized = null) {
+  const height = Number(heightValue);
+  const reportedTargetHeight = Number(targetHeightValue);
+  if (!Number.isSafeInteger(height) || height < 0 || !Number.isSafeInteger(reportedTargetHeight) || reportedTargetHeight < 0) {
+    throw new RangeError('노드 높이 응답 형식이 올바르지 않습니다.');
+  }
+  const previousTarget = Number(previousTargetHeight);
+  let targetHeight = reportedTargetHeight;
+  if (synchronized === true) {
+    targetHeight = reportedTargetHeight >= height && reportedTargetHeight > 0 ? reportedTargetHeight : height;
+  } else if (reportedTargetHeight === 0 || reportedTargetHeight < height) {
+    targetHeight = Number.isSafeInteger(previousTarget) && previousTarget > 0 && previousTarget >= height ? previousTarget : 0;
+  }
+  const progress = targetHeight > 0 ? Math.min(100, Math.floor((height / targetHeight) * 100)) : null;
+  return { height, targetHeight, progress };
+}
+function fallbackNodeSyncStatus(mode, node, previous) {
+  return {
+    mode,
+    node,
+    state: mode === 'local' ? 'stopped' : 'offline',
+    synchronized: null,
+    height: previous?.height ?? 0,
+    targetHeight: previous?.targetHeight ?? 0,
+    progress: previous?.progress ?? null,
+    peers: previous?.peers ?? 0,
+    stale: Boolean(previous)
+  };
+}
 module.exports = {
   ATOMIC_PER_XMR,
   MAX_ATOMIC,
@@ -105,5 +134,7 @@ module.exports = {
   waitForPromiseOrTimeout,
   isMoneroKeysFile,
   isAllowedNodeRedirect,
-  canAppendResponseBytes
+  canAppendResponseBytes,
+  normalizeNodeSyncMetrics,
+  fallbackNodeSyncStatus
 };

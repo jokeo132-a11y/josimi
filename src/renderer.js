@@ -314,20 +314,20 @@ function renderSync(sync = {}) {
   const labels = { downloading: dict.nodeSyncing, starting: dict.nodeSyncing, syncing: dict.nodeSyncing, synced: dict.nodeSynced, remote: dict.nodeRemote, offline: dict.nodeOffline, stopped: dict.nodeStopped };
   $('status').textContent = labels[state] || dict.syncWaiting;
   $('status').dataset.state = state;
-  const progress = Number(sync.progress);
+  const progress = sync.progress === null || sync.progress === undefined ? NaN : Number(sync.progress);
   const hasProgress = Number.isFinite(progress) && Number(sync.targetHeight) > 0 && ['downloading', 'syncing'].includes(state);
   const syncingState = ['downloading', 'starting', 'syncing'].includes(state);
   const indeterminate = syncingState && !hasProgress;
   $('syncProgress').classList.toggle('hidden', !syncingState && !hasProgress);
   if (hasProgress) { $('syncProgress').value = Math.max(0, Math.min(100, progress)); $('syncProgress').setAttribute('aria-valuenow', String(Math.max(0, Math.min(100, progress)))); }
-  else if (indeterminate) { $('syncProgress').value = 0; $('syncProgress').setAttribute('aria-valuenow', '0'); }
+  else if (indeterminate) { $('syncProgress').removeAttribute('value'); $('syncProgress').removeAttribute('aria-valuenow'); }
   else { $('syncProgress').value = state === 'synced' ? 100 : 0; $('syncProgress').setAttribute('aria-valuenow', String(state === 'synced' ? 100 : 0)); }
   if (state === 'offline') {
     $('syncHint').textContent = dict.nodeOfflineDetail;
     $('syncDetails').textContent = `${dict.nodeOfflineDetail} · ${sync.node || ''}`;
   } else if (syncingState) {
     $('syncHint').textContent = dict.syncWaitNotice;
-    $('syncDetails').textContent = sync.targetHeight ? `${Math.floor(Math.max(0, Math.min(100, progress || 0)))}% · ${dict.syncBlocks} ${(sync.height || 0).toLocaleString()} / ${(sync.targetHeight || 0).toLocaleString()} · ${dict.syncPeers} ${sync.peers || 0}` : `0% · ${dict.syncBlocks} ${sync.height || 0} · ${dict.syncPeers} ${sync.peers || 0}`;
+    $('syncDetails').textContent = sync.targetHeight ? `${Math.floor(Math.max(0, Math.min(100, progress || 0)))}% · ${dict.syncBlocks} ${(sync.height || 0).toLocaleString()} / ${(sync.targetHeight || 0).toLocaleString()} · ${dict.syncPeers} ${sync.peers || 0}` : `—% · ${dict.syncBlocks} ${sync.height || 0} · ${dict.syncPeers} ${sync.peers || 0}`;
   } else if (state === 'synced') {
     $('syncHint').textContent = dict.syncReadyNotice;
     $('syncDetails').textContent = sync.targetHeight ? `${Math.floor(Math.max(0, Math.min(100, progress)))}% · ${dict.syncBlocks} ${(sync.height || 0).toLocaleString()} / ${(sync.targetHeight || 0).toLocaleString()} · ${dict.syncPeers} ${sync.peers || 0}` : `${dict.syncBlocks} ${(sync.height || 0).toLocaleString()} · ${dict.syncPeers} ${sync.peers || 0}`;
@@ -354,8 +354,8 @@ function renderLocalNodeStatus(status = {}) {
     label = dict.localNodeVerifying;
   } else if (status.running) {
     label = dict.localNodeSyncing;
-    if (status.rpc?.targetHeight > 0) label += ` · ${Math.floor(Math.max(0, Math.min(100, Number(status.rpc.progress) || 0)))}% · ${Number(status.rpc.height || 0).toLocaleString()} / ${Number(status.rpc.targetHeight).toLocaleString()}`;
-    else label += ' · 0%';
+    if (status.rpc?.targetHeight > 0 && Number.isFinite(Number(status.rpc.progress))) label += ` · ${Math.floor(Math.max(0, Math.min(100, Number(status.rpc.progress))))}% · ${Number(status.rpc.height || 0).toLocaleString()} / ${Number(status.rpc.targetHeight).toLocaleString()}`;
+    else label += ' · —%';
   } else if (status.installed && status.supported) label += ` · ${dict.localNodeStopped}`;
   $('localNodeStatus').textContent = label;
   $('installLocalNodeBtn').disabled = !status.supported || Boolean(status.installing) || Boolean(status.statusUnavailable);
@@ -397,7 +397,7 @@ function renderNodeConnectionSummary(status = renderLocalNodeStatus.lastStatus |
     detail = dict.localNodeVerifying;
   } else if (status.running) {
     headline = dict.nodeLocalSyncingShort;
-    detail = Number.isFinite(progress) && Number(status.rpc?.targetHeight) > 0 ? `${Math.floor(Math.max(0, Math.min(100, progress)))}% · ${dict.localNodeSyncing}` : `0% · ${dict.localNodeSyncing}`;
+    detail = Number.isFinite(progress) && Number(status.rpc?.targetHeight) > 0 ? `${Math.floor(Math.max(0, Math.min(100, progress)))}% · ${dict.localNodeSyncing}` : `—% · ${dict.localNodeSyncing}`;
   } else if (status.running) {
     headline = dict.nodeLocalPreparing;
     detail = dict.localNodeRunning;
@@ -413,7 +413,7 @@ function renderNodeConnectionSummary(status = renderLocalNodeStatus.lastStatus |
   const showProgress = !remote && status.running;
   $('localNodeProgress').classList.toggle('hidden', !showProgress);
   if (showProgress && Number.isFinite(progress) && Number(status.rpc?.targetHeight) > 0) $('localNodeProgress').value = Math.max(0, Math.min(100, progress));
-  else if (showProgress) $('localNodeProgress').value = 0;
+  else if (showProgress) $('localNodeProgress').removeAttribute('value');
   else $('localNodeProgress').value = 0;
 }
 async function refreshLocalNodeStatus() {

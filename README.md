@@ -41,7 +41,7 @@ If josimi is useful to you, you may voluntarily support development with XMR. Do
 - [Security reporting policy and review scope](SECURITY.md)
 - [Release verification instructions](VERIFY_RELEASE.md)
 
-CI runs tests and `npm audit --audit-level=moderate`. Release builds run the same checks, create a Windows ZIP and source ZIP, generate SHA-256 checksums and a build log, then publish the files in a separate least-privilege job. There is no standalone EXE release asset. GitHub Actions are pinned to commit SHAs.
+CI runs tests and blocks on `npm audit --omit=dev --audit-level=moderate`, which checks dependencies included in the shipped app. The full dependency tree, including development and build tools, is audited as a non-blocking report so upstream toolchain advisories remain visible without blocking a release whose production dependencies pass. Release builds create a Windows ZIP and source ZIP, generate SHA-256 checksums and a build log, then publish the files in a separate least-privilege job. There is no standalone EXE release asset. GitHub Actions are pinned to commit SHAs.
 
 A scoped internal source-level review and automated checks are not a formal third-party security audit. Windows executables are not Authenticode-signed, and builds are not independently reproducible or cryptographically attested. A matching checksum detects file mismatch only when the checksum itself is obtained from a trusted source. Do not store significant funds in an unaudited wallet.
 
@@ -52,7 +52,8 @@ Use Node.js 22 and run:
 ```bash
 npm ci
 npm test
-npm audit --audit-level=moderate
+npm audit --omit=dev --audit-level=moderate
+npm audit --audit-level=moderate || echo "Full audit findings are informational; the production audit above is the release gate."
 npm run dist
 ```
 

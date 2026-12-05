@@ -7,7 +7,7 @@ const https = require('node:https');
 const { pathToFileURL } = require('node:url');
 const monerojs = require('monero-ts');
 const QRCode = require('qrcode');
-const { atomicToXmr, xmrToAtomic, isValidMoneroTxHash, normalizeWalletIndex, normalizeWalletLabel, normalizeTransactionNote, validateWalletPassword, isRelayAttemptInProgress, waitForPromiseOrTimeout, isAllowedNodeRedirect, isMoneroKeysFile, canAppendResponseBytes } = require('./core');
+const { atomicToXmr, xmrToAtomic, isValidMoneroTxHash, normalizeWalletIndex, normalizeWalletLabel, normalizeTransactionNote, validateWalletPassword, isRelayAttemptInProgress, waitForPromiseOrTimeout, isAllowedNodeRedirect, isMoneroKeysFile, canAppendResponseBytes, normalizeNodeSyncMetrics, fallbackNodeSyncStatus } = require('./core');
 const { LocalNodeManager, MONERO_VERSION, RPC_HOST, RPC_PORT, waitForRpcReady } = require('./node-manager');
 const { RelayGuardStore } = require('./relay-guard');
 const { WalletOperationGate } = require('./wallet-operation-gate');
@@ -43,6 +43,7 @@ let shutdownPromise = null;
 let shutdownComplete = false;
 let walletSyncRetryTimer = null;
 let walletSyncRetryDelayMs = 5_000;
+const nodeSyncStatusCache = new Map();
 
 function registerIpcHandler(channel, handler) {
   electronIpcMain.handle(channel, (event, ...args) => {
@@ -217,17 +218,22 @@ async function getNodeHeight(node) {
 
 async function getRemoteNodeStatus(node, timeoutMs = NODE_RPC_DEADLINE_MS) {
   const mode = (() => { try { return ['127.0.0.1', 'localhost', '::1', '[::1]'].includes(new URL(node).hostname) ? 'local' : 'remote'; } catch (_) { return 'remote'; } })();
+  const previous = nodeSyncStatusCache.get(node);
   try {
     const info = await withTimeout(getNodeInfo(node), timeoutMs, 'Node status request timed out');
-    const height = Number(info.height);
-    const targetHeight = Number(info.target_height);
-    if (!Number.isSafeInteger(height) || height < 0 || !Number.isSafeInteger(targetHeight) || targetHeight < 0 || targetHeight < height) throw new Error('노드 높이 응답 형식이 올바르지 않습니다.');
     const synchronized = typeof info.synchronized === 'boolean' ? info.synchronized : null;
     const peers = Number(info.outgoing_connections_count);
     if (!Number.isSafeInteger(peers) || peers < 0) throw new Error('노드 피어 수 응답 형식이 올바르지 않습니다.');
-    return { mode, node, state: synchronized === true ? 'synced' : synchronized === false ? 'syncing' : mode === 'local' ? 'local' : 'remote', synchronized, height, targetHeight, progress: targetHeight ? Math.min(100, Math.floor((height / targetHeight) * 100)) : 0, peers };
+    const metrics = normalizeNodeSyncMetrics(info.height, info.target_height, previous?.targetHeight, synchronized);
+    const status = { mode, node, state: synchronized === true ? 'synced' : synchronized === false ? 'syncing' : mode === 'local' ? 'local' : 'remote', synchronized, ...metrics, peers, stale: false };
+    if (metrics.targetHeight > 0) {
+      nodeSyncStatusCache.delete(node);
+      nodeSyncStatusCache.set(node, status);
+      if (nodeSyncStatusCache.size > 16) nodeSyncStatusCache.delete(nodeSyncStatusCache.keys().next().value);
+    }
+    return status;
   } catch (_) {
-    return { mode, node, state: mode === 'local' ? 'stopped' : 'offline', synchronized: null, height: 0, targetHeight: 0, progress: 0, peers: 0 };
+    return fallbackNodeSyncStatus(mode, node, previous);
   }
 }
 

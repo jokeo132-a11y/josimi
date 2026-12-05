@@ -15,7 +15,9 @@ const {
   waitForPromiseOrTimeout,
   isMoneroKeysFile,
   isAllowedNodeRedirect,
-  canAppendResponseBytes
+  canAppendResponseBytes,
+  normalizeNodeSyncMetrics,
+  fallbackNodeSyncStatus
 } = require('../src/core');
 
 test('XMR amount conversion preserves atomic-unit precision', () => {
@@ -61,6 +63,29 @@ test('node RPC response byte accounting enforces a hard size limit', () => {
   assert.equal(canAppendResponseBytes(512, 513, 1024), false);
   assert.equal(canAppendResponseBytes(-1, 1, 1024), false);
   assert.equal(canAppendResponseBytes(0, Number.MAX_SAFE_INTEGER + 1, 1024), false);
+});
+
+test('node sync progress reuses the last valid target when daemon target height is unknown or briefly behind', () => {
+  assert.deepEqual(normalizeNodeSyncMetrics(200, 1000), { height: 200, targetHeight: 1000, progress: 20 });
+  assert.deepEqual(normalizeNodeSyncMetrics(210, 0, 1000, false), { height: 210, targetHeight: 1000, progress: 21 });
+  assert.deepEqual(normalizeNodeSyncMetrics(211, 205, 1000, false), { height: 211, targetHeight: 1000, progress: 21 });
+  assert.deepEqual(normalizeNodeSyncMetrics(1000, 0, 1000, true), { height: 1000, targetHeight: 1000, progress: 100 });
+});
+
+test('unknown initial node target is indeterminate and transient RPC failures retain known progress', () => {
+  const unknown = normalizeNodeSyncMetrics(120, 0);
+  assert.deepEqual(unknown, { height: 120, targetHeight: 0, progress: null });
+  const node = 'http://127.0.0.1:18081';
+  assert.deepEqual(fallbackNodeSyncStatus('local', node, { ...unknown, peers: 0 }), {
+    mode: 'local', node, state: 'stopped', synchronized: null,
+    height: 120, targetHeight: 0, progress: null, peers: 0, stale: true
+  });
+  assert.deepEqual(fallbackNodeSyncStatus('local', node, { height: 210, targetHeight: 1000, progress: 21, peers: 4 }), {
+    mode: 'local', node, state: 'stopped', synchronized: null,
+    height: 210, targetHeight: 1000, progress: 21, peers: 4, stale: true
+  });
+  assert.throws(() => normalizeNodeSyncMetrics(-1, 100), RangeError);
+  assert.throws(() => normalizeNodeSyncMetrics(1, NaN), RangeError);
 });
 
 test('wallet indices must be non-negative safe integers', () => {

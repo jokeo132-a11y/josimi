@@ -41,7 +41,7 @@ test('the current source contains no mining UI, IPC, modules, or bundled runtime
   assert.match(readme, /v1\.2\.2 removes mining entirely/i);
   assert.match(privacy, /Mining disclosures below apply only to the older v1\.2\.1 ZIP/i);
   assert.match(html, /src="\.\.\/assets\/josimi-logo\.png"/);
-  assert.equal(packageJson.version, '1.2.31');
+  assert.equal(packageJson.version, '1.2.32');
   assert.ok(website.includes(`"softwareVersion":"${packageJson.version}"`));
   assert.ok(website.includes(`releases/download/v${packageJson.version}/josimi-${packageJson.version}-x64.zip`));
   assert.ok(packageJson.build.files.includes('assets/josimi-logo.png'));
@@ -170,6 +170,8 @@ test('release build and publish jobs have least-privilege permissions and immuta
   assert.match(release, /sha256sum --check SHA256SUMS\.txt/);
   assert.match(release, /build\.log > SHA256SUMS\.txt/);
   assert.doesNotMatch(release, /josimi\.exe/);
+  assert.match(release, /npm audit --omit=dev --audit-level=moderate/);
+  assert.match(release, /if ! run_logged npm audit --audit-level=moderate/);
   assert.match(release, /python scripts\/verify-release-bundle\.py/);
   assert.match(release, /verify-release-bundle\.py/);
   assert.match(release, /python scripts\/smoke-test-monero-runtime\.py/);

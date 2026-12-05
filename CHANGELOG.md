@@ -1,3 +1,9 @@
+## v1.2.32 — 2026-12-05
+
+- Keep the last valid node sync denominator and progress through transient RPC failures or temporarily unknown target heights instead of resetting to 0%.
+- Show an indeterminate progress indicator when the daemon has not provided a usable target height.
+- Update electron-builder and refresh patched build dependencies; block on the shipped production dependency audit and report full development-tool audit findings separately.
+
 ## v1.2.31 — 2026-11-22
 
 - Make wallet open and restore transitions roll back safely when candidate startup fails.

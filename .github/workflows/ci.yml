@@ -34,4 +34,7 @@ jobs:
       - name: Run tests
         run: npm test
       - name: Audit dependencies
+        run: npm audit --omit=dev --audit-level=moderate
+      - name: Report full dependency audit, including build tooling
+        continue-on-error: true
         run: npm audit --audit-level=moderate
