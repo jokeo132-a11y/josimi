@@ -41,7 +41,7 @@ test('the current source contains no mining UI, IPC, modules, or bundled runtime
   assert.match(readme, /v1\.2\.2 removes mining entirely/i);
   assert.match(privacy, /Mining disclosures below apply only to the older v1\.2\.1 ZIP/i);
   assert.match(html, /src="\.\.\/assets\/josimi-logo\.png"/);
-  assert.equal(packageJson.version, '1.2.32');
+  assert.equal(packageJson.version, '1.2.33');
   assert.ok(website.includes(`"softwareVersion":"${packageJson.version}"`));
   assert.ok(website.includes(`releases/download/v${packageJson.version}/josimi-${packageJson.version}-x64.zip`));
   assert.ok(packageJson.build.files.includes('assets/josimi-logo.png'));
@@ -127,6 +127,9 @@ test('external monerod is never stopped and relay recovery is fail closed', () =
   const renderer = read('src/renderer.js');
   const walletSend = main.slice(main.indexOf("registerSendOperationHandler('wallet-send'"), main.indexOf("ipcMain.handle('wallet-export-backup'"));
   assert.match(main, /if \(status\.external\) return \{ stopped: false, external: true \}/);
+  assert.match(main, /isTcpListenerOwnedByPid\(RPC_PORT, childPid\)/);
+  assert.match(main, /await manager\.stop\(createOwnedLocalNodeStopRequest\(manager\)\)/);
+  assert.match(main, /localNodeManager\.stop\(createOwnedLocalNodeStopRequest\(localNodeManager\)\)/);
   assert.match(renderer, /stopLocalNodeBtn'\)\.disabled = Boolean\(status\.external\)/);
   assert.match(walletSend, /Do not report success until the post-relay recovery record is durable/);
   assert.match(walletSend, /pending\.state = 'relay-unknown'/);

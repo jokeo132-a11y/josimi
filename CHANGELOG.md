@@ -1,3 +1,7 @@
+## v1.2.33 — 2026-12-05
+
+- Verify that the Windows process owning the local Monero RPC port is josimi's spawned daemon before sending `stop_daemon`, both for manual stop and app shutdown.
+
 ## v1.2.32 — 2026-12-05
 
 - Keep the last valid node sync denominator and progress through transient RPC failures or temporarily unknown target heights instead of resetting to 0%.

@@ -20,6 +20,7 @@ const {
   waitForRpcReady,
   LocalNodeManager
 } = require('../src/node-manager');
+const { parseNetstatListeningPids, isTcpListenerOwnedByPid } = require('../src/local-node-port');
 
 function sha256(data) { return crypto.createHash('sha256').update(data).digest('hex'); }
 
@@ -63,6 +64,23 @@ function createGate() {
   const promise = new Promise((done) => { resolve = done; });
   return { promise, resolve };
 }
+
+test('graceful local-node stop is allowed only when the unique RPC listener belongs to the child PID', () => {
+  const output = [
+    '  Proto  Local Address          Foreign Address        State           PID',
+    '  TCP    0.0.0.0:18081         0.0.0.0:0              LISTENING       4321',
+    '  TCP    [::]:18081            [::]:0                 LISTENING       4321',
+    '  TCP    127.0.0.1:18080      0.0.0.0:0              LISTENING       9000',
+    '  TCP    127.0.0.1:55432      127.0.0.1:18081         ESTABLISHED     9000'
+  ].join('\r\n');
+  assert.deepEqual(parseNetstatListeningPids(output, RPC_PORT), [4321]);
+  assert.deepEqual(parseNetstatListeningPids(output, 18080), [9000]);
+  assert.equal(isTcpListenerOwnedByPid(RPC_PORT, 4321, { platform: 'win32', queryPids: () => [4321] }), true);
+  assert.equal(isTcpListenerOwnedByPid(RPC_PORT, 4321, { platform: 'win32', queryPids: () => [9876] }), false);
+  assert.equal(isTcpListenerOwnedByPid(RPC_PORT, 4321, { platform: 'win32', queryPids: () => [4321, 9876] }), false);
+  assert.equal(isTcpListenerOwnedByPid(RPC_PORT, 4321, { platform: 'win32', queryPids: () => { throw new Error('netstat unavailable'); } }), false);
+  assert.equal(isTcpListenerOwnedByPid(RPC_PORT, 4321, { platform: 'linux', queryPids: () => [4321] }), false);
+});
 
 test('local wallet operations wait for responsive RPC, not only a spawned daemon', async () => {
   let checks = 0;

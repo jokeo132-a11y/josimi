@@ -11,6 +11,7 @@ const { atomicToXmr, xmrToAtomic, isValidMoneroTxHash, normalizeWalletIndex, nor
 const { LocalNodeManager, MONERO_VERSION, RPC_HOST, RPC_PORT, waitForRpcReady } = require('./node-manager');
 const { RelayGuardStore } = require('./relay-guard');
 const { WalletOperationGate } = require('./wallet-operation-gate');
+const { isTcpListenerOwnedByPid } = require('./local-node-port');
 const { installPermissionPolicy } = require('./permission-policy');
 
 const SEND_PREVIEW_TTL_MS = 5 * 60 * 1000;
@@ -169,6 +170,11 @@ async function ensureLocalNodeForWallet(node) {
   await waitForRpcReady(getLocalNodeManagerStatus);
   return resolved;
 }
+function createOwnedLocalNodeStopRequest(manager) {
+  const childPid = manager.getStatus().pid;
+  if (!isTcpListenerOwnedByPid(RPC_PORT, childPid)) return undefined;
+  return () => postJson(`${LOCAL_NODE_URL}/stop_daemon`, {});
+}
 async function stopLocalNode() {
   const manager = getLocalNodeManager();
   if (!manager.isRunning()) {
@@ -177,7 +183,7 @@ async function stopLocalNode() {
     // process that josimi did not spawn; only report it as externally running.
     if (status.external) return { stopped: false, external: true };
   }
-  await manager.stop(() => postJson(`${LOCAL_NODE_URL}/stop_daemon`, {}));
+  await manager.stop(createOwnedLocalNodeStopRequest(manager));
   return { stopped: true, external: false };
 }
 function hasWalletData(dir) {
@@ -1187,7 +1193,7 @@ async function shutdownRuntime() {
   cancelWalletSyncRetry();
   let stopError = null;
   if (localNodeManager) {
-    try { await localNodeManager.stop(() => postJson(`${LOCAL_NODE_URL}/stop_daemon`, {})); }
+    try { await localNodeManager.stop(createOwnedLocalNodeStopRequest(localNodeManager)); }
     catch (error) { stopError = error; }
   }
   if (stopError) throw stopError;
