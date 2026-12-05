@@ -39,6 +39,7 @@ fs.writeFileSync(path.join(outputDir, 'index.html'), html);
 fs.writeFileSync(path.join(assetsDir, cssName), css);
 fs.writeFileSync(path.join(assetsDir, jsName), js);
 fs.writeFileSync(path.join(assetsDir, 'josimi-logo.png'), logo);
+fs.copyFileSync(path.join(sourceDir, 'assets', 'paypal-qr.png'), path.join(assetsDir, 'paypal-qr.png'));
 fs.writeFileSync(path.join(outputDir, 'robots.txt'), 'User-agent: *\nAllow: /\nSitemap: https://josimi.com/sitemap.xml\n');
 fs.writeFileSync(path.join(outputDir, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://josimi.com/</loc><lastmod>${new Date().toISOString().slice(0, 10)}</lastmod></url></urlset>\n`);
 fs.writeFileSync(path.join(outputDir, '_headers'), [
